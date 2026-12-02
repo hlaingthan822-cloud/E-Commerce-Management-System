@@ -1,69 +1,356 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState } from "react";
+import {
+  Search,
+  ShoppingBag,
+  Folder,
+  ShoppingCart,
+  Users,
+  TrendingUp,
+  X,
+  ArrowRight,
+} from "lucide-react";
+
+type FilterType = "All" | "Categories" | "Promos" | "Active";
+
+export default function Dashboard() {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<FilterType>("All");
+  const [notice, setNotice] = useState("");
+
+  const stats = [
+    {
+      title: "Total Products",
+      value: 0,
+      note: "No products available yet",
+      icon: ShoppingBag,
+      color: "bg-[#eee9f8]",
+      action: () => setNotice("Product Management has not been developed yet."),
+    },
+    {
+      title: "Active Categories",
+      value: 0,
+      note: "No categories available",
+      icon: Folder,
+      color: "bg-[#fce7e7]",
+      action: () =>
+        setNotice("Category Management has not been developed yet."),
+    },
+    {
+      title: "Total Orders",
+      value: 0,
+      note: "No orders available yet",
+      icon: ShoppingCart,
+      color: "bg-white",
+      action: () => setNotice("Order Management has not been developed yet."),
+    },
+    {
+      title: "Total Customers",
+      value: 0,
+      note: "No customers available yet",
+      icon: Users,
+      color: "bg-white",
+      action: () =>
+        setNotice("Customer Management has not been developed yet."),
+    },
+  ];
+
+  const filters: FilterType[] = ["All", "Categories", "Promos", "Active"];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="space-y-6">
+      {/* Dashboard Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Dashboard Overview
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p className="mt-1 text-sm text-gray-500">
+            Get a quick summary of your store's performance and recent activity.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Search */}
+        <div className="flex w-full max-w-xs items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3">
+          <Search size={18} className="text-gray-400" />
+
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search..."
+            className="w-full bg-transparent text-sm outline-none"
+          />
+
+          {search && (
+            <button onClick={() => setSearch("")} aria-label="Clear search">
+              <X size={16} className="text-gray-400" />
+            </button>
+          )}
         </div>
-      </main>
+      </div>
+
+      {/* Filter Buttons */}
+      <div className="flex flex-wrap justify-end gap-2">
+        {filters.map((item) => (
+          <button
+            key={item}
+            onClick={() => {
+              setFilter(item);
+              setSearch("");
+            }}
+            className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
+              filter === item
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-gray-200 bg-white text-gray-600 hover:bg-teal-50"
+            }`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              key={item.title}
+              onClick={item.action}
+              className={`${item.color} rounded-xl border border-gray-200 p-5 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md`}
+            >
+              <div className="flex items-center justify-between">
+                <p className="font-medium text-gray-800">{item.title}</p>
+
+                <Icon size={20} className="text-[#8271a5]" />
+              </div>
+
+              <h2 className="mt-3 text-4xl font-semibold text-gray-900">
+                {item.value.toLocaleString()}
+              </h2>
+
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-xs text-gray-500">{item.note}</span>
+
+                <ArrowRight size={15} className="text-gray-400" />
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search Empty State */}
+      {search && (
+        <div className="rounded-xl border bg-white p-10 text-center shadow-sm">
+          <Search size={30} className="mx-auto text-gray-300" />
+
+          <h3 className="mt-3 font-semibold text-gray-700">No Results Found</h3>
+
+          <p className="mt-1 text-sm text-gray-400">
+            No data is available to search yet.
+          </p>
+
+          <button
+            onClick={() => setSearch("")}
+            className="mt-4 text-sm text-[#8271a5] hover:underline"
+          >
+            Clear Search
+          </button>
+        </div>
+      )}
+
+      {/* Main Dashboard Content */}
+      {!search && (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[2fr_1fr]">
+          {/* Recent Orders */}
+          {(filter === "All" || filter === "Active") && (
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+              <div className="flex items-center justify-between border-b px-5 py-5">
+                <div>
+                  <h2 className="text-xl font-semibold">Recent Orders</h2>
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    Latest customer orders
+                  </p>
+                </div>
+
+                <button
+                  onClick={() =>
+                    setNotice("Order Management has not been developed yet.")
+                  }
+                  className="flex items-center gap-1 text-sm text-[#8271a5] hover:underline"
+                >
+                  View All
+                  <ArrowRight size={15} />
+                </button>
+              </div>
+
+              <div className="flex min-h-[230px] flex-col items-center justify-center p-6 text-center">
+                <div className="mb-4 rounded-full bg-[#eee9f8] p-5">
+                  <ShoppingCart size={30} className="text-[#8271a5]" />
+                </div>
+
+                <h3 className="font-semibold text-gray-700">No Orders Yet</h3>
+
+                <p className="mt-2 max-w-xs text-sm text-gray-400">
+                  Orders will appear here when Order Management is added to your
+                  project.
+                </p>
+
+                <button
+                  onClick={() =>
+                    setNotice("Order Management has not been developed yet.")
+                  }
+                  className="mt-4 rounded-lg border border-[#8271a5] px-4 py-2 text-sm text-[#8271a5] hover:bg-[#eee9f8]"
+                >
+                  Order Management
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Right Panel */}
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            {/* All */}
+            {filter === "All" && (
+              <>
+                <h2 className="mb-6 text-xl font-semibold">
+                  Top Categories & Active Promos
+                </h2>
+
+                <div className="mb-6">
+                  <h3 className="mb-3 font-semibold">Top Categories</h3>
+
+                  <div className="flex flex-col items-center py-5 text-center">
+                    <Folder size={30} className="text-[#8271a5]" />
+
+                    <p className="mt-3 text-sm font-medium text-gray-600">
+                      No Categories Yet
+                    </p>
+
+                    <p className="mt-1 text-xs text-gray-400">
+                      Categories will appear here after they are created.
+                    </p>
+
+                    <button
+                      onClick={() =>
+                        setNotice(
+                          "Category Management has not been developed yet.",
+                        )
+                      }
+                      className="mt-3 text-sm text-[#8271a5] hover:underline"
+                    >
+                      Manage Categories →
+                    </button>
+                  </div>
+                </div>
+
+                <hr className="my-5" />
+
+                <h3 className="mb-3 font-semibold">Active Promos</h3>
+
+                <p className="py-3 text-sm text-gray-400">
+                  No active promotions yet.
+                </p>
+              </>
+            )}
+
+            {/* Categories */}
+            {filter === "Categories" && (
+              <>
+                <h2 className="text-xl font-semibold">Categories</h2>
+
+                <div className="flex flex-col items-center py-12 text-center">
+                  <Folder size={32} className="text-[#8271a5]" />
+
+                  <p className="mt-3 font-medium">No Categories Yet</p>
+
+                  <p className="mt-2 text-xs text-gray-400">
+                    Category module is not available yet.
+                  </p>
+
+                  <button
+                    onClick={() =>
+                      setNotice(
+                        "Category Management has not been developed yet.",
+                      )
+                    }
+                    className="mt-4 rounded-lg bg-[#8271a5] px-4 py-2 text-sm text-white"
+                  >
+                    Category Management
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* Promos */}
+            {filter === "Promos" && (
+              <>
+                <h2 className="text-xl font-semibold">Promotions</h2>
+
+                <div className="flex flex-col items-center py-12 text-center">
+                  <TrendingUp size={32} className="text-[#8271a5]" />
+
+                  <p className="mt-3 font-medium">No Promotions Yet</p>
+
+                  <p className="mt-2 text-xs text-gray-400">
+                    Promotion management has not been added yet.
+                  </p>
+                </div>
+              </>
+            )}
+
+            {/* Active */}
+            {filter === "Active" && (
+              <>
+                <h2 className="text-xl font-semibold">Active</h2>
+
+                <div className="flex flex-col items-center py-12 text-center">
+                  <Users size={32} className="text-[#8271a5]" />
+
+                  <p className="mt-3 font-medium">No Active Data Yet</p>
+
+                  <p className="mt-2 text-xs text-gray-400">
+                    Active customer and order information will appear here after
+                    the modules are developed.
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Notification Modal */}
+      {notice && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">ShopSphere</h2>
+
+              <button onClick={() => setNotice("")}>
+                <X size={20} className="text-gray-500" />
+              </button>
+            </div>
+
+            <div className="mb-5 rounded-xl bg-[#eee9f8] p-4">
+              <ShoppingBag size={26} className="text-[#8271a5]" />
+
+              <p className="mt-3 text-sm text-gray-700">{notice}</p>
+            </div>
+
+            <button
+              onClick={() => setNotice("")}
+              className="w-full rounded-lg bg-[#8271a5] py-2.5 text-sm font-medium text-white hover:bg-[#70608f]"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
