@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getProducts } from "@/services/productService";
+
 import {
   Search,
   ShoppingBag,
@@ -18,12 +20,31 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterType>("All");
   const [notice, setNotice] = useState("");
+  const [totalProducts, setTotalProducts] = useState(0);
+
+  useEffect(() => {
+    const syncProductCount = () => {
+      setTotalProducts(getProducts().length);
+    };
+
+    syncProductCount();
+    window.addEventListener("productsUpdated", syncProductCount);
+    window.addEventListener("storage", syncProductCount);
+
+    return () => {
+      window.removeEventListener("productsUpdated", syncProductCount);
+      window.removeEventListener("storage", syncProductCount);
+    };
+  }, []);
 
   const stats = [
     {
       title: "Total Products",
-      value: 0,
-      note: "No products available yet",
+      value: totalProducts,
+      note:
+        totalProducts > 0
+          ? `${totalProducts} products in store`
+          : "No products available yet",
       icon: ShoppingBag,
       color: "bg-[#eee9f8]",
       action: () => setNotice("Product Management has not been developed yet."),
