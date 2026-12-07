@@ -1,6 +1,6 @@
 "use client";
-
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffect, useState } from "react";
 import { getProducts } from "@/services/productService";
 
 import {
@@ -13,13 +13,65 @@ import {
   X,
   ArrowRight,
 } from "lucide-react";
-
+import { useEffect } from "react";
 type FilterType = "All" | "Categories" | "Promos" | "Active";
 
+type Order = {
+  id: string;
+  customerName: string;
+  productName: string;
+  quantity: number;
+  totalPrice: number;
+  orderDate: string;
+  paymentMethod: "Cash" | "KPay" | "WavePay";
+  status: "Pending" | "Completed" | "Cancelled";
+};
+
 export default function Dashboard() {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterType>("All");
   const [notice, setNotice] = useState("");
+  const [totalCustomers, setTotalCustomers] = useState(0);
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  // Load Orders from localStorage
+  useEffect(() => {
+    const loadOrders = () => {
+      const savedOrders = localStorage.getItem("orders");
+
+      if (savedOrders) {
+        try {
+          setOrders(JSON.parse(savedOrders));
+        } catch {
+          setOrders([]);
+        }
+      } else {
+        setOrders([]);
+      }
+    };
+
+    loadOrders();
+
+    // Refresh orders when returning to this page
+    window.addEventListener("focus", loadOrders);
+
+    return () => {
+      window.removeEventListener("focus", loadOrders);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.resolve().then(() => {
+      const data = localStorage.getItem("shopsphere_customers");
+      const customers = data ? JSON.parse(data) : [];
+
+      if (active) {
+        setTotalCustomers(customers.length);
+      }
+    });
   const [totalProducts, setTotalProducts] = useState(0);
 
   useEffect(() => {
@@ -37,6 +89,10 @@ export default function Dashboard() {
     };
   }, []);
 
+    return () => {
+      active = false;
+    };
+  }, []);
   const stats = [
     {
       title: "Total Products",
@@ -60,20 +116,19 @@ export default function Dashboard() {
     },
     {
       title: "Total Orders",
-      value: 0,
-      note: "No orders available yet",
+      value: orders.length,
+      note: `${orders.length} orders available`,
       icon: ShoppingCart,
       color: "bg-white",
-      action: () => setNotice("Order Management has not been developed yet."),
+      action: () => setNotice(`Your store has ${orders.length} orders.`),
     },
     {
       title: "Total Customers",
-      value: 0,
-      note: "No customers available yet",
+      value: totalCustomers,
+      note: `${totalCustomers} customers available`,
       icon: Users,
       color: "bg-white",
-      action: () =>
-        setNotice("Customer Management has not been developed yet."),
+      action: () => router.push("/customers"),
     },
   ];
 
@@ -89,7 +144,7 @@ export default function Dashboard() {
           </h1>
 
           <p className="mt-1 text-sm text-gray-500">
-            Get a quick summary of your store's performance and recent activity.
+            Get a quick summary of your stores performance and recent activity.
           </p>
         </div>
 
@@ -198,37 +253,94 @@ export default function Dashboard() {
                   </p>
                 </div>
 
-                <button
-                  onClick={() =>
-                    setNotice("Order Management has not been developed yet.")
-                  }
+                <a
+                  href="/orders"
                   className="flex items-center gap-1 text-sm text-[#8271a5] hover:underline"
                 >
                   View All
                   <ArrowRight size={15} />
-                </button>
+                </a>
               </div>
 
-              <div className="flex min-h-[230px] flex-col items-center justify-center p-6 text-center">
-                <div className="mb-4 rounded-full bg-[#eee9f8] p-5">
-                  <ShoppingCart size={30} className="text-[#8271a5]" />
-                </div>
+              {/* Show Orders or Empty Message */}
+              <div className="overflow-x-auto">
+                {orders.length === 0 ? (
+                  <div className="flex min-h-[230px] flex-col items-center justify-center p-6 text-center">
+                    <div className="mb-4 rounded-full bg-[#eee9f8] p-5">
+                      <ShoppingCart size={30} className="text-[#8271a5]" />
+                    </div>
 
-                <h3 className="font-semibold text-gray-700">No Orders Yet</h3>
+                    <h3 className="font-semibold text-gray-700">
+                      No Orders Yet
+                    </h3>
 
-                <p className="mt-2 max-w-xs text-sm text-gray-400">
-                  Orders will appear here when Order Management is added to your
-                  project.
-                </p>
+                    <p className="mt-2 max-w-xs text-sm text-gray-400">
+                      Orders will appear here after they are created.
+                    </p>
 
-                <button
-                  onClick={() =>
-                    setNotice("Order Management has not been developed yet.")
-                  }
-                  className="mt-4 rounded-lg border border-[#8271a5] px-4 py-2 text-sm text-[#8271a5] hover:bg-[#eee9f8]"
-                >
-                  Order Management
-                </button>
+                    <a
+                      href="/orders"
+                      className="mt-4 rounded-lg border border-[#8271a5] px-4 py-2 text-sm text-[#8271a5] hover:bg-[#eee9f8]"
+                    >
+                      Order Management
+                    </a>
+                  </div>
+                ) : (
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b bg-gray-50 text-gray-500">
+                        <th className="p-3">Order ID</th>
+                        <th className="p-3">Customer</th>
+                        <th className="p-3">Product</th>
+                        <th className="p-3">Total Amount</th>
+                        <th className="p-3">Status</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {orders
+                        .slice()
+                        .reverse()
+                        .slice(0, 5)
+                        .map((order) => (
+                          <tr
+                            key={order.id}
+                            className="border-b last:border-b-0 hover:bg-gray-50"
+                          >
+                            <td className="p-3 font-medium text-gray-700">
+                              {order.id}
+                            </td>
+
+                            <td className="p-3 text-gray-600">
+                              {order.customerName}
+                            </td>
+
+                            <td className="p-3 text-gray-600">
+                              {order.productName}
+                            </td>
+
+                            <td className="p-3 font-medium text-gray-700">
+                              {Number(order.totalPrice).toLocaleString()} MMK
+                            </td>
+
+                            <td className="p-3">
+                              <span
+                                className={`rounded-full px-3 py-1 text-xs font-medium ${
+                                  order.status === "Completed"
+                                    ? "bg-green-100 text-green-700"
+                                    : order.status === "Cancelled"
+                                      ? "bg-red-100 text-red-700"
+                                      : "bg-yellow-100 text-yellow-700"
+                                }`}
+                              >
+                                {order.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </div>
           )}
