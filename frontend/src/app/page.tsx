@@ -1,7 +1,4 @@
-
 "use client";
-import { useRouter } from "next/navigation";
-import { getProducts } from "@/services/productService";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -12,84 +9,125 @@ import {
   Folder,
   ShoppingCart,
   Users,
+  CalendarDays,
 } from "lucide-react";
+
 import type { CatalogItem, Category, Promotion } from "../types/category";
+import type { Order } from "../types/order";
+
 import { getItems } from "../services/categoryService";
+import { getProducts } from "../services/productService";
+import { getOrders } from "../services/orderService";
 
 type DashboardFilter = "All" | "Categories" | "Promos" | "Active";
 
-type Order = {
-  id: string;
-  customerName: string;
-  productName: string;
-  quantity: number;
-  totalPrice: number;
-  orderDate: string;
-  paymentMethod: "Cash" | "KPay" | "WavePay";
-  status: "Pending" | "Completed" | "Cancelled";
-};
-
 export default function Dashboard() {
   const [items, setItems] = useState<CatalogItem[]>([]);
-  const router = useRouter();
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [totalCustomers, setTotalCustomers] = useState(0);
+  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<DashboardFilter>("All");
 
-  // Load category and promotion data
+  // Load all dashboard data
   useEffect(() => {
-    setItems(getItems());
+    let active = true;
+
+    const loadDashboard = () => {
+      try {
+        const products = getProducts();
+        const orders = getOrders();
+        const categories = getItems();
+
+        const customerData = localStorage.getItem("shopsphere_customers");
+
+        const customers = customerData ? JSON.parse(customerData) : [];
+
+        if (!active) return;
+
+        setTotalProducts(products.length);
+        setTotalOrders(orders.length);
+        setTotalCustomers(Array.isArray(customers) ? customers.length : 0);
+
+        setRecentOrders(
+          [...orders].sort(
+            (a, b) =>
+              new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime(),
+          ),
+        );
+
+        setItems(categories);
+      } catch (error) {
+        console.error("Dashboard loading error:", error);
+      }
+    };
+
+    Promise.resolve().then(loadDashboard);
+
+    window.addEventListener("productsUpdated", loadDashboard);
+    window.addEventListener("ordersUpdated", loadDashboard);
+    window.addEventListener("customersUpdated", loadDashboard);
+    window.addEventListener("storage", loadDashboard);
+
+    return () => {
+      active = false;
+
+      window.removeEventListener("productsUpdated", loadDashboard);
+      window.removeEventListener("ordersUpdated", loadDashboard);
+      window.removeEventListener("customersUpdated", loadDashboard);
+      window.removeEventListener("storage", loadDashboard);
+    };
   }, []);
 
   // Active Categories
   const activeCategories = items.filter(
     (item): item is Category =>
-      item.type === "category" &&
-      item.status === "Active"
+      item.type === "category" && item.status === "Active",
   );
 
   // Active Promotions
   const activePromotions = items.filter(
     (item): item is Promotion =>
-      item.type === "promo" &&
-      item.status === "Active"
+      item.type === "promo" && item.status === "Active",
   );
 
   // Search Categories
-  const filteredCategories = activeCategories.filter(
-    (item) =>
-      item.name.toLowerCase().includes(search.toLowerCase())
+  const filteredCategories = activeCategories.filter((item) =>
+    item.name.toLowerCase().includes(search.toLowerCase()),
   );
 
   // Search Promotions
-  const filteredPromotions = activePromotions.filter(
-    (item) =>
-      item.code.toLowerCase().includes(search.toLowerCase())
+  const filteredPromotions = activePromotions.filter((item) =>
+    item.code.toLowerCase().includes(search.toLowerCase()),
   );
 
-  // Filter settings
   const showCategories =
-    filter === "All" ||
-    filter === "Categories" ||
-    filter === "Active";
+    filter === "All" || filter === "Categories" || filter === "Active";
 
   const showPromotions =
-    filter === "All" ||
-    filter === "Promos" ||
-    filter === "Active";
+    filter === "All" || filter === "Promos" || filter === "Active";
 
-  const filters: DashboardFilter[] = [
-    "All",
-    "Categories",
-    "Promos",
-    "Active",
-  ];
+  const filters: DashboardFilter[] = ["All", "Categories", "Promos", "Active"];
+
+  const formatPrice = (price: number) =>
+    `${Number(price || 0).toLocaleString("en-US")} MMK`;
+
+  const formatDate = (date: string) => {
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return date;
+    }
+
+    return parsedDate.toLocaleDateString("en-GB");
+  };
 
   return (
     <div className="space-y-6">
-
       {/* Dashboard Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
             Dashboard Overview
@@ -102,9 +140,7 @@ export default function Dashboard() {
 
         {/* Search and Filters */}
         <div className="flex flex-wrap items-center gap-3">
-
           <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-3">
-
             <input
               type="text"
               placeholder="Search..."
@@ -114,11 +150,9 @@ export default function Dashboard() {
             />
 
             <Search size={18} className="text-gray-400" />
-
           </div>
 
           <div className="flex flex-wrap gap-2">
-
             {filters.map((item) => (
               <button
                 key={item}
@@ -132,47 +166,37 @@ export default function Dashboard() {
                 {item}
               </button>
             ))}
-
           </div>
         </div>
       </div>
 
-
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
         {/* Total Products */}
-        <div className="rounded-2xl border border-[#e3d8f4] bg-[#eee9f8] p-5 shadow-sm">
-
+        <Link
+          href="/products"
+          className="rounded-2xl border border-[#e3d8f4] bg-[#eee9f8] p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+        >
           <div className="flex items-center justify-between">
-            <p className="font-medium text-gray-800">
-              Total Products
-            </p>
+            <p className="font-medium text-gray-800">Total Products</p>
 
             <Package size={22} className="text-[#8271a5]" />
           </div>
 
           <h2 className="mt-3 text-5xl font-semibold text-gray-900">
-            0
+            {totalProducts}
           </h2>
 
-          <p className="mt-2 text-sm text-gray-500">
-            View All
-          </p>
+          <p className="mt-2 text-sm text-gray-500">View All</p>
+        </Link>
 
-        </div>
-
-
-        {/* Active Categories - My Module */}
+        {/* Active Categories */}
         <Link
           href="/categories"
           className="rounded-2xl border border-[#f1d0d0] bg-[#fce7e7] p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
         >
-
           <div className="flex items-center justify-between">
-            <p className="font-medium text-gray-800">
-              Active Categories
-            </p>
+            <p className="font-medium text-gray-800">Active Categories</p>
 
             <Folder size={22} className="text-[#b87985]" />
           </div>
@@ -184,92 +208,154 @@ export default function Dashboard() {
           <p className="mt-2 text-sm text-gray-500">
             {activeCategories.length} active categories
           </p>
-
         </Link>
 
-
         {/* Total Orders */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-
+        <Link
+          href="/orders"
+          className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+        >
           <div className="flex items-center justify-between">
-            <p className="font-medium text-gray-800">
-              Total Orders
-            </p>
+            <p className="font-medium text-gray-800">Total Orders</p>
 
             <ShoppingCart size={22} className="text-[#159b9b]" />
           </div>
 
           <h2 className="mt-3 text-5xl font-semibold text-gray-900">
-            0
+            {totalOrders}
           </h2>
 
-          <p className="mt-2 text-sm text-gray-500">
-            View All
-          </p>
-
-        </div>
-
+          <p className="mt-2 text-sm text-gray-500">View All</p>
+        </Link>
 
         {/* Total Customers */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-
+        <Link
+          href="/customers"
+          className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+        >
           <div className="flex items-center justify-between">
-            <p className="font-medium text-gray-800">
-              Total Customers
-            </p>
+            <p className="font-medium text-gray-800">Total Customers</p>
 
             <Users size={22} className="text-[#8271a5]" />
           </div>
 
           <h2 className="mt-3 text-5xl font-semibold text-gray-900">
-            0
+            {totalCustomers}
           </h2>
 
-          <p className="mt-2 text-sm text-gray-500">
-            View All
-          </p>
-
-        </div>
-
+          <p className="mt-2 text-sm text-gray-500">View All</p>
+        </Link>
       </div>
-
 
       {/* Bottom Section */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-
-        {/* Recent Orders - Other Member's Module */}
+        {/* Recent Orders */}
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm xl:col-span-2">
+          <div className="flex items-center justify-between border-b border-gray-200 p-5">
+            <div>
+              <h2 className="text-xl font-semibold text-gray-900">
+                Recent Orders
+              </h2>
 
-          <div className="border-b border-gray-200 p-5">
-            <h2 className="text-xl font-semibold text-gray-900">
-              Recent Orders
-            </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                Latest customer orders
+              </p>
+            </div>
+
+            <Link
+              href="/orders"
+              className="text-sm text-[#8271a5] hover:underline"
+            >
+              View All →
+            </Link>
           </div>
 
-          {/* Reserved for other member's code */}
-          <div className="min-h-[280px]" />
+          {recentOrders.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                  <tr>
+                    <th className="px-5 py-4">Order ID</th>
+                    <th className="px-5 py-4">Customer</th>
+                    <th className="px-5 py-4">Product</th>
+                    <th className="px-5 py-4">Total</th>
+                    <th className="px-5 py-4">Date</th>
+                    <th className="px-5 py-4">Status</th>
+                  </tr>
+                </thead>
 
+                <tbody className="divide-y divide-gray-100">
+                  {recentOrders.slice(0, 5).map((order) => (
+                    <tr key={order.id} className="hover:bg-gray-50">
+                      <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-800">
+                        {order.id}
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-600">
+                        {order.customerName}
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-600">
+                        {order.productName}
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-800">
+                        {formatPrice(order.totalPrice)}
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-500">
+                        {formatDate(order.orderDate)}
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${
+                            order.status === "Completed"
+                              ? "bg-green-100 text-green-700"
+                              : order.status === "Pending"
+                                ? "bg-yellow-100 text-yellow-700"
+                                : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {order.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="flex min-h-[250px] flex-col items-center justify-center text-gray-400">
+              <ShoppingCart size={40} className="mb-3 opacity-40" />
+
+              <p className="font-medium">No orders yet</p>
+
+              <p className="mt-1 text-sm">
+                Your recent orders will appear here.
+              </p>
+
+              <Link
+                href="/orders"
+                className="mt-4 text-sm text-[#8271a5] hover:underline"
+              >
+                Go to Orders →
+              </Link>
+            </div>
+          )}
         </div>
 
-
-        {/* Top Categories & Active Promos - My Module */}
+        {/* Top Categories & Active Promos */}
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-
           <h2 className="mb-6 text-xl font-semibold text-gray-900">
             Top Categories & Active Promos
           </h2>
 
-
           {/* Top Categories */}
           {showCategories && (
-
             <div className="mb-6">
-
               <div className="mb-4 flex items-center justify-between">
-
-                <h3 className="font-semibold text-gray-900">
-                  Top Categories
-                </h3>
+                <h3 className="font-semibold text-gray-900">Top Categories</h3>
 
                 <Link
                   href="/categories"
@@ -277,31 +363,21 @@ export default function Dashboard() {
                 >
                   View All →
                 </Link>
-
               </div>
 
               {filteredCategories.length > 0 ? (
-
                 <div className="space-y-4">
-
                   {filteredCategories.slice(0, 3).map((category) => (
-
                     <div key={category.id}>
-
                       <div className="flex items-center gap-2">
-
-                        <span className="text-xl">
-                          {category.emoji}
-                        </span>
+                        <span className="text-xl">{category.emoji}</span>
 
                         <span className="text-sm text-gray-800">
                           {category.name}
                         </span>
-
                       </div>
 
                       <div className="mt-2 flex items-center justify-between">
-
                         <div className="h-2 flex-1 rounded-full bg-gray-200">
                           <div className="h-2 w-full rounded-full bg-[#8271a5]" />
                         </div>
@@ -309,44 +385,28 @@ export default function Dashboard() {
                         <span className="ml-3 text-xs text-green-700">
                           Active
                         </span>
-
                       </div>
-
                     </div>
-
                   ))}
-
                 </div>
-
               ) : (
-
                 <p className="py-3 text-sm text-gray-400">
                   No active categories found.
                 </p>
-
               )}
-
             </div>
-
           )}
-
 
           {/* Divider */}
           {showCategories && showPromotions && (
             <hr className="my-5 border-gray-200" />
           )}
 
-
           {/* Active Promotions */}
           {showPromotions && (
-
             <div>
-
               <div className="mb-4 flex items-center justify-between">
-
-                <h3 className="font-semibold text-gray-900">
-                  Active Promos
-                </h3>
+                <h3 className="font-semibold text-gray-900">Active Promos</h3>
 
                 <Link
                   href="/categories"
@@ -354,22 +414,16 @@ export default function Dashboard() {
                 >
                   View All →
                 </Link>
-
               </div>
 
               {filteredPromotions.length > 0 ? (
-
                 <div className="space-y-4">
-
                   {filteredPromotions.map((promo) => (
-
                     <div
                       key={promo.id}
                       className="flex flex-wrap items-center justify-between gap-2"
                     >
-
                       <div className="flex flex-wrap items-center gap-2">
-
                         <span className="text-sm font-medium text-gray-900">
                           {promo.code}
                         </span>
@@ -377,36 +431,23 @@ export default function Dashboard() {
                         <span className="rounded-full bg-[#f4b5bd] px-2 py-1 text-xs text-[#713c48]">
                           {promo.discount}% OFF
                         </span>
-
                       </div>
 
                       <span className="rounded-full bg-[#a5e9df] px-3 py-1 text-xs text-[#28675e]">
                         Active
                       </span>
-
                     </div>
-
                   ))}
-
                 </div>
-
               ) : (
-
                 <p className="py-3 text-sm text-gray-400">
                   No active promotions found.
                 </p>
-
               )}
-
             </div>
-
           )}
-
         </div>
-
       </div>
-
     </div>
   );
-
 }
