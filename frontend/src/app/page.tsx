@@ -1,5 +1,5 @@
 "use client";
-
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Search,
@@ -11,14 +11,32 @@ import {
   X,
   ArrowRight,
 } from "lucide-react";
-
+import { useEffect } from "react";
 type FilterType = "All" | "Categories" | "Promos" | "Active";
 
 export default function Dashboard() {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterType>("All");
   const [notice, setNotice] = useState("");
+  const [totalCustomers, setTotalCustomers] = useState(0);
 
+  useEffect(() => {
+    let active = true;
+
+    Promise.resolve().then(() => {
+      const data = localStorage.getItem("shopsphere_customers");
+      const customers = data ? JSON.parse(data) : [];
+
+      if (active) {
+        setTotalCustomers(customers.length);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
   const stats = [
     {
       title: "Total Products",
@@ -47,12 +65,11 @@ export default function Dashboard() {
     },
     {
       title: "Total Customers",
-      value: 0,
-      note: "No customers available yet",
+      value: totalCustomers,
+      note: `${totalCustomers} customers available`,
       icon: Users,
       color: "bg-white",
-      action: () =>
-        setNotice("Customer Management has not been developed yet."),
+      action: () => router.push("/customers"),
     },
   ];
 
@@ -68,7 +85,7 @@ export default function Dashboard() {
           </h1>
 
           <p className="mt-1 text-sm text-gray-500">
-            Get a quick summary of your store's performance and recent activity.
+            Get a quick summary of your stores performance and recent activity.
           </p>
         </div>
 

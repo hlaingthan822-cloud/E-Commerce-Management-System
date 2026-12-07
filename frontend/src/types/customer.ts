@@ -5,6 +5,6 @@ export interface Customer {
   phone: string;
   address: string;
   status: "Active" | "Inactive";
+  createdAt: string;
 }
-
-export type CustomerInput = Omit<Customer, "id">;
+export type CustomerInput = Omit<Customer, "id" | "createdAt">;
