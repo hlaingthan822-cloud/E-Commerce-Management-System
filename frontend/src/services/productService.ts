@@ -1,4 +1,4 @@
-import { Product } from "@/types/products";
+import { Product } from "@/types/product";
 
 const STORAGE_KEY = "shopsphere_products";
 

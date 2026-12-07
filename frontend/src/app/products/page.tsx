@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Product } from "@/types/products";
+import { Product } from "@/types/product";
 import {
   getProducts,
   saveProducts,
@@ -196,11 +196,10 @@ export default function ProductsPage() {
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${
-                category === cat
+              className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${category === cat
                   ? "border-teal-600 bg-teal-600 text-white"
                   : "border-gray-200 bg-white text-gray-600 hover:bg-teal-50"
-              }`}
+                }`}
             >
               {cat}
             </button>
