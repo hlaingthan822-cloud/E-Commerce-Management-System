@@ -1,4 +1,4 @@
-import { Product } from "@/types/product";
+import type { Product } from "./product.types";
 
 const STORAGE_KEY = "shopsphere_products";
 
@@ -51,27 +51,53 @@ const initialProducts: Product[] = [
 ];
 
 export const getProducts = (): Product[] => {
-  if (typeof window === "undefined") return [];
-
-  const saved = localStorage.getItem(STORAGE_KEY);
-
-  if (saved === null) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(initialProducts));
-    return initialProducts;
+  if (typeof window === "undefined") {
+    return [];
   }
 
-  return JSON.parse(saved);
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved === null) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initialProducts));
+
+      return initialProducts;
+    }
+
+    const parsed: unknown = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return initialProducts;
+    }
+
+    return parsed as Product[];
+  } catch (error) {
+    console.error("Get products error:", error);
+    return initialProducts;
+  }
 };
 
-export const saveProducts = (products: Product[]) => {
-  if (typeof window === "undefined") return;
+export const saveProducts = (products: Product[]): boolean => {
+  if (typeof window === "undefined") {
+    return false;
+  }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
-  window.dispatchEvent(new Event("productsUpdated"));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+
+    window.dispatchEvent(new Event("productsUpdated"));
+
+    return true;
+  } catch (error) {
+    console.error("Save products error:", error);
+    return false;
+  }
 };
 
 export const getNextProductId = (products: Product[]): number => {
-  if (products.length === 0) return 1;
-  const maxId = Math.max(...products.map((p) => Number(p.id) || 0));
-  return maxId + 1;
+  if (products.length === 0) {
+    return 1;
+  }
+
+  return Math.max(...products.map((product) => Number(product.id) || 0)) + 1;
 };

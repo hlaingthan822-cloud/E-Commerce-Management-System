@@ -1,4 +1,3 @@
-
 export type ItemStatus = "Active" | "Inactive";
 
 // Product Category
@@ -18,11 +17,8 @@ export interface Promotion {
   discount: number;
   status: ItemStatus;
 }
-
 // Category or Promotion
 export type CatalogItem = Category | Promotion;
 
 // New item without ID
-export type NewCatalogItem =
-  | Omit<Category, "id">
-  | Omit<Promotion, "id">;
+export type NewCatalogItem = Omit<Category, "id"> | Omit<Promotion, "id">;

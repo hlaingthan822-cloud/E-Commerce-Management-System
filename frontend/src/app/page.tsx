@@ -12,12 +12,12 @@ import {
   CalendarDays,
 } from "lucide-react";
 
-import type { CatalogItem, Category, Promotion } from "../types/category";
-import type { Order } from "../types/order";
+import type { CatalogItem, Category, Promotion } from "../services/categories/category.types";
+import type { Order } from "../services/orders/order.types";
 
-import { getItems } from "../services/categoryService";
-import { getProducts } from "../services/productService";
-import { getOrders } from "../services/orderService";
+import { getItems } from "../services/categories/category.service";
+import { getProducts } from "../services/products/product.service";
+import { getOrders } from "../services/orders/order.service";
 
 type DashboardFilter = "All" | "Categories" | "Promos" | "Active";
 

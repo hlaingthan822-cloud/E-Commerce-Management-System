@@ -7,4 +7,5 @@ export interface Customer {
   status: "Active" | "Inactive";
   createdAt: string;
 }
+
 export type CustomerInput = Omit<Customer, "id" | "createdAt">;

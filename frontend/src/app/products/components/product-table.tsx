@@ -1,0 +1,4 @@
+import type { Product } from "../../../services/products/product.types";
+export default function ProductTable({products, onEdit, onDelete}:{products:Product[];onEdit:(p:Product)=>void;onDelete:(id:number)=>void}) {
+ return <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full text-left text-sm"><thead className="bg-gray-50 text-gray-600"><tr>{["Product","Category","Price","Stock","Actions"].map(x=><th key={x} className="px-4 py-3">{x}</th>)}</tr></thead><tbody>{products.map(p=><tr key={p.id} className="border-t"><td className="px-4 py-3 font-medium">{p.name}</td><td className="px-4 py-3">{p.category}</td><td className="px-4 py-3">{p.price.toLocaleString()} MMK</td><td className="px-4 py-3">{p.stock}</td><td className="px-4 py-3"><button onClick={()=>onEdit(p)} className="mr-3 text-[#8271a5]">Edit</button><button onClick={()=>onDelete(p.id)} className="text-red-600">Delete</button></td></tr>)}</tbody></table></div>;
+}

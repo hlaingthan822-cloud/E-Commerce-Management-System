@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import DeleteConfirmation from "@/components/dialogs/delete-confirmation";
+
 import {
   getOrders,
   addOrder,
   updateOrder,
   deleteOrder,
-} from "../../services/orderService";
-import { Order } from "../../types/order";
+} from "../../services/orders/order.service";
 
-// Get today's date in local timezone
-function getTodayDate() {
+import type { Order } from "../../services/orders/order.types";
+
+// Today's date
+function getTodayDate(): string {
   const today = new Date();
 
   const year = today.getFullYear();
@@ -20,6 +23,16 @@ function getTodayDate() {
   return `${year}-${month}-${day}`;
 }
 
+const emptyForm = {
+  customerName: "",
+  productName: "",
+  quantity: "1",
+  unitPrice: "",
+  orderDate: getTodayDate(),
+  paymentMethod: "Cash" as Order["paymentMethod"],
+  status: "Pending" as Order["status"],
+};
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState("");
@@ -27,61 +40,69 @@ export default function OrdersPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formError, setFormError] = useState("");
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const [formData, setFormData] = useState({
-    customerName: "",
-    productName: "",
-    quantity: 1,
-    unitPrice: 0,
-    totalPrice: 0,
-    orderDate: getTodayDate(),
-    paymentMethod: "Cash" as Order["paymentMethod"],
-    status: "Pending" as Order["status"],
-  });
+  const [formData, setFormData] = useState(emptyForm);
 
-  // Load orders from localStorage
+  // Load orders
   useEffect(() => {
-    setOrders(getOrders());
+    const loadOrders = () => {
+      setOrders(getOrders());
+    };
+
+    loadOrders();
+
+    window.addEventListener("ordersUpdated", loadOrders);
+
+    return () => {
+      window.removeEventListener("ordersUpdated", loadOrders);
+    };
   }, []);
 
-  // Open form for new order
+  // Calculate total
+  const quantity = Number(formData.quantity) || 0;
+  const unitPrice = Number(formData.unitPrice) || 0;
+  const totalPrice = quantity * unitPrice;
+
+  // Open Add Form
   function openAddForm() {
     setEditingId(null);
-
     setFormData({
-      customerName: "",
-      productName: "",
-      quantity: 1,
-      unitPrice: 0,
-      totalPrice: 0,
+      ...emptyForm,
       orderDate: getTodayDate(),
-      paymentMethod: "Cash",
-      status: "Pending",
     });
-
+    setFormError("");
     setShowForm(true);
   }
 
-  // Open form for editing
+  // Open Edit Form
   function openEditForm(order: Order) {
     setEditingId(order.id);
 
-    const unitPrice =
+    const price =
       order.unitPrice ??
       (order.quantity > 0 ? order.totalPrice / order.quantity : 0);
 
     setFormData({
       customerName: order.customerName,
       productName: order.productName,
-      quantity: order.quantity,
-      unitPrice,
-      totalPrice: order.quantity * unitPrice,
+      quantity: String(order.quantity),
+      unitPrice: String(price),
       orderDate: order.orderDate,
       paymentMethod: order.paymentMethod,
       status: order.status,
     });
 
+    setFormError("");
     setShowForm(true);
+  }
+
+  // Close Form
+  function closeForm() {
+    setShowForm(false);
+    setEditingId(null);
+    setFormError("");
   }
 
   // Handle input changes
@@ -90,27 +111,15 @@ export default function OrdersPage() {
   ) {
     const { name, value } = e.target;
 
-    if (name === "quantity") {
-      const quantity = Number(value);
+    if (name === "quantity" || name === "unitPrice") {
+      if (!/^\d*$/.test(value)) return;
 
       setFormData((prev) => ({
         ...prev,
-        quantity,
-        totalPrice: quantity * prev.unitPrice,
+        [name]: value,
       }));
 
-      return;
-    }
-
-    if (name === "unitPrice") {
-      const unitPrice = Number(value);
-
-      setFormData((prev) => ({
-        ...prev,
-        unitPrice,
-        totalPrice: prev.quantity * unitPrice,
-      }));
-
+      setFormError("");
       return;
     }
 
@@ -118,35 +127,71 @@ export default function OrdersPage() {
       ...prev,
       [name]: value,
     }));
+
+    setFormError("");
   }
 
-  // Save order
+  // Save Order
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
+    const customerName = formData.customerName.trim();
+    const productName = formData.productName.trim();
+
+    const quantityValue = Number(formData.quantity);
+    const unitPriceValue = Number(formData.unitPrice);
+
     const today = getTodayDate();
-    const totalPrice = formData.quantity * formData.unitPrice;
 
+    // Customer validation
+    if (!customerName) {
+      setFormError("Please enter customer name.");
+      return;
+    }
+
+    // Product validation
+    if (!productName) {
+      setFormError("Please enter product name.");
+      return;
+    }
+
+    // Quantity validation
     if (
-      !formData.customerName.trim() ||
-      !formData.productName.trim() ||
-      formData.quantity < 1 ||
-      !Number.isInteger(formData.quantity) ||
-      formData.unitPrice <= 0
+      !formData.quantity.trim() ||
+      !Number.isInteger(quantityValue) ||
+      quantityValue < 1
     ) {
-      alert("Please enter valid order information.");
+      setFormError("Quantity must be a whole number greater than 0.");
       return;
     }
 
-    // Prevent past dates
-    if (formData.orderDate < today) {
-      alert("Order Date cannot be earlier than today.");
+    // Price validation
+    if (
+      !formData.unitPrice.trim() ||
+      !Number.isFinite(unitPriceValue) ||
+      unitPriceValue <= 0
+    ) {
+      setFormError("Please enter a valid price greater than 0.");
       return;
     }
+
+    // Date validation only for new orders
+    if (!editingId && formData.orderDate < today) {
+      setFormError("New order date cannot be earlier than today.");
+      return;
+    }
+
+    const calculatedTotal = quantityValue * unitPriceValue;
 
     const orderData = {
-      ...formData,
-      totalPrice,
+      customerName,
+      productName,
+      quantity: quantityValue,
+      unitPrice: unitPriceValue,
+      totalPrice: calculatedTotal,
+      orderDate: formData.orderDate,
+      paymentMethod: formData.paymentMethod,
+      status: formData.status,
     };
 
     if (editingId) {
@@ -165,26 +210,25 @@ export default function OrdersPage() {
       setOrders(addOrder(newOrder));
     }
 
-    setShowForm(false);
+    closeForm();
   }
 
-  // Remove order
-  function handleDelete(id: string) {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this order?",
-    );
+  // Delete Order
+  function handleDelete() {
+    if (!deleteId) return;
 
-    if (confirmed) {
-      setOrders(deleteOrder(id));
-    }
+    setOrders(deleteOrder(deleteId));
+    setDeleteId(null);
   }
 
-  // Search and filter
+  // Search and Filter
   const filteredOrders = orders.filter((order) => {
+    const searchText = search.toLowerCase();
+
     const matchesSearch =
-      order.id.toLowerCase().includes(search.toLowerCase()) ||
-      order.customerName.toLowerCase().includes(search.toLowerCase()) ||
-      order.productName.toLowerCase().includes(search.toLowerCase());
+      order.id.toLowerCase().includes(searchText) ||
+      order.customerName.toLowerCase().includes(searchText) ||
+      order.productName.toLowerCase().includes(searchText);
 
     const matchesStatus =
       filterStatus === "All" || order.status === filterStatus;
@@ -192,6 +236,7 @@ export default function OrdersPage() {
     return matchesSearch && matchesStatus;
   });
 
+  // Summary
   const totalOrders = orders.length;
 
   const pendingOrders = orders.filter(
@@ -207,7 +252,7 @@ export default function OrdersPage() {
     .reduce((total, order) => total + order.totalPrice, 0);
 
   return (
-    <main className="min-h-screen bg-gray-100 p-6 text-gray-800">
+    <div className="space-y-6 p-2 text-gray-800">
       <div className="mx-auto max-w-7xl">
         {/* Header */}
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -219,8 +264,9 @@ export default function OrdersPage() {
           </div>
 
           <button
+            type="button"
             onClick={openAddForm}
-            className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700"
+            className="rounded-lg bg-[#8271a5] px-5 py-3 font-medium text-white transition hover:bg-[#70608f]"
           >
             + Add New Order
           </button>
@@ -262,13 +308,13 @@ export default function OrdersPage() {
             placeholder="Search by Order ID, Customer or Product..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
+            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none focus:border-[#8271a5]"
           />
 
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="rounded-lg border border-gray-300 bg-white px-4 py-3"
+            className="rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none focus:border-[#8271a5]"
           >
             <option value="All">All Status</option>
             <option value="Pending">Pending</option>
@@ -304,19 +350,26 @@ export default function OrdersPage() {
                 </tr>
               ) : (
                 filteredOrders.map((order) => (
-                  <tr key={order.id} className="border-t hover:bg-gray-50">
+                  <tr
+                    key={order.id}
+                    className="border-t transition hover:bg-gray-50"
+                  >
                     <td className="p-4 font-medium">{order.id}</td>
                     <td className="p-4">{order.customerName}</td>
                     <td className="p-4">{order.productName}</td>
                     <td className="p-4">{order.quantity}</td>
+
                     <td className="p-4">
                       {(order.unitPrice ?? 0).toLocaleString()} MMK
                     </td>
-                    <td className="p-4">
+
+                    <td className="p-4 font-medium">
                       {order.totalPrice.toLocaleString()} MMK
                     </td>
+
                     <td className="p-4">{order.orderDate}</td>
                     <td className="p-4">{order.paymentMethod}</td>
+
                     <td className="p-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-medium ${
@@ -330,17 +383,20 @@ export default function OrdersPage() {
                         {order.status}
                       </span>
                     </td>
+
                     <td className="p-4">
                       <div className="flex gap-2">
                         <button
+                          type="button"
                           onClick={() => openEditForm(order)}
-                          className="rounded bg-blue-100 px-3 py-1 text-blue-700 hover:bg-blue-200"
+                          className="rounded bg-[#eee9f8] px-3 py-1 text-[#8271a5] hover:bg-[#ded5ef]"
                         >
                           Edit
                         </button>
 
                         <button
-                          onClick={() => handleDelete(order.id)}
+                          type="button"
+                          onClick={() => setDeleteId(order.id)}
                           className="rounded bg-red-100 px-3 py-1 text-red-700 hover:bg-red-200"
                         >
                           Delete
@@ -354,7 +410,7 @@ export default function OrdersPage() {
           </table>
         </div>
 
-        {/* Add / Edit Form */}
+        {/* Add / Edit Modal */}
         {showForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
@@ -364,7 +420,8 @@ export default function OrdersPage() {
                 </h2>
 
                 <button
-                  onClick={() => setShowForm(false)}
+                  type="button"
+                  onClick={closeForm}
                   className="text-2xl text-gray-500 hover:text-gray-800"
                 >
                   &times;
@@ -372,18 +429,28 @@ export default function OrdersPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                {formError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+                  >
+                    {formError}
+                  </p>
+                )}
+
                 {/* Customer Name */}
                 <div>
                   <label className="mb-1 block text-sm font-medium">
                     Customer Name
                   </label>
+
                   <input
                     type="text"
                     name="customerName"
                     value={formData.customerName}
                     onChange={handleChange}
-                    required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                    placeholder="Enter customer name"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-[#8271a5]"
                   />
                 </div>
 
@@ -392,62 +459,66 @@ export default function OrdersPage() {
                   <label className="mb-1 block text-sm font-medium">
                     Product Name
                   </label>
+
                   <input
                     type="text"
                     name="productName"
                     value={formData.productName}
                     onChange={handleChange}
-                    required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                    placeholder="Enter product name"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-[#8271a5]"
                   />
                 </div>
 
-                {/* Quantity */}
-                <div className="grid grid-cols-2 gap-4">
+                {/* Quantity and Price */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {/* Quantity */}
                   <div>
                     <label className="mb-1 block text-sm font-medium">
                       Quantity
                     </label>
+
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       name="quantity"
-                      min="1"
-                      step="1"
                       value={formData.quantity}
                       onChange={handleChange}
-                      required
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                      placeholder="Enter quantity"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-[#8271a5]"
                     />
                   </div>
 
-                  {/* Unit Price */}
+                  {/* Editable Unit Price */}
                   <div>
                     <label className="mb-1 block text-sm font-medium">
-                      Unit Price (MMK)
+                      Price (MMK)
                     </label>
+
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       name="unitPrice"
-                      min="1"
                       value={formData.unitPrice}
                       onChange={handleChange}
-                      required
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                      placeholder="Enter price (MMK)"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-[#8271a5]"
                     />
                   </div>
+                </div>
 
-                  {/* Total Amount */}
-                  <div className="col-span-2">
-                    <label className="mb-1 block text-sm font-medium">
-                      Total Amount (MMK)
-                    </label>
-                    <input
-                      type="number"
-                      value={formData.totalPrice}
-                      readOnly
-                      className="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 font-semibold"
-                    />
-                  </div>
+                {/* Total Amount */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium">
+                    Total Amount (MMK)
+                  </label>
+
+                  <input
+                    type="text"
+                    value={totalPrice.toLocaleString()}
+                    readOnly
+                    className="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 font-semibold text-gray-700"
+                  />
                 </div>
 
                 {/* Order Date */}
@@ -455,14 +526,14 @@ export default function OrdersPage() {
                   <label className="mb-1 block text-sm font-medium">
                     Order Date
                   </label>
+
                   <input
                     type="date"
                     name="orderDate"
                     value={formData.orderDate}
-                    min={getTodayDate()}
+                    min={editingId ? undefined : getTodayDate()}
                     onChange={handleChange}
-                    required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-[#8271a5]"
                   />
                 </div>
 
@@ -471,11 +542,12 @@ export default function OrdersPage() {
                   <label className="mb-1 block text-sm font-medium">
                     Payment Method
                   </label>
+
                   <select
                     name="paymentMethod"
                     value={formData.paymentMethod}
                     onChange={handleChange}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-[#8271a5]"
                   >
                     <option value="Cash">Cash</option>
                     <option value="KPay">KPay</option>
@@ -488,11 +560,12 @@ export default function OrdersPage() {
                   <label className="mb-1 block text-sm font-medium">
                     Order Status
                   </label>
+
                   <select
                     name="status"
                     value={formData.status}
                     onChange={handleChange}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-[#8271a5]"
                   >
                     <option value="Pending">Pending</option>
                     <option value="Completed">Completed</option>
@@ -504,7 +577,7 @@ export default function OrdersPage() {
                 <div className="flex justify-end gap-3 pt-3">
                   <button
                     type="button"
-                    onClick={() => setShowForm(false)}
+                    onClick={closeForm}
                     className="rounded-lg border border-gray-300 px-5 py-2 hover:bg-gray-100"
                   >
                     Cancel
@@ -512,7 +585,7 @@ export default function OrdersPage() {
 
                   <button
                     type="submit"
-                    className="rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700"
+                    className="rounded-lg bg-[#8271a5] px-5 py-2 font-medium text-white hover:bg-[#70608f]"
                   >
                     {editingId ? "Update Order" : "Save Order"}
                   </button>
@@ -521,7 +594,15 @@ export default function OrdersPage() {
             </div>
           </div>
         )}
+
+        {/* Delete Confirmation */}
+        <DeleteConfirmation
+          open={deleteId !== null}
+          itemName="this order"
+          onCancel={() => setDeleteId(null)}
+          onConfirm={handleDelete}
+        />
       </div>
-    </main>
+    </div>
   );
 }

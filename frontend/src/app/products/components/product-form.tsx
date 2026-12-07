@@ -1,0 +1,2 @@
+import type { Product } from "../../../services/products/product.types";
+export default function ProductForm({product}:{product?:Product}) { return <div className="text-sm text-gray-500">{product ? `Editing ${product.name}` : "Product form fields are managed by the Products page."}</div>; }

@@ -1,0 +1,2 @@
+import type { CatalogItem } from "../../../services/categories/category.types";
+export default function CategoryCardList({items}:{items:CatalogItem[]}) { return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map(item=><article key={item.id} className="rounded-xl border bg-white p-4">{item.type==="category"?<><div className="text-2xl">{item.emoji}</div><h3 className="mt-2 font-semibold">{item.name}</h3></>:<><h3 className="font-semibold">{item.code}</h3><p className="mt-2">{item.discount}% discount</p></>}</article>)}</div>; }
