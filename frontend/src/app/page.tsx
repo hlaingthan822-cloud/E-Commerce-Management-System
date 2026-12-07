@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getProducts } from "@/services/productService";
 
 import {
@@ -13,7 +13,6 @@ import {
   X,
   ArrowRight,
 } from "lucide-react";
-import { useEffect } from "react";
 type FilterType = "All" | "Categories" | "Promos" | "Active";
 
 type Order = {
@@ -32,6 +31,7 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterType>("All");
   const [notice, setNotice] = useState("");
+  const [totalProducts, setTotalProducts] = useState(0);
   const [totalCustomers, setTotalCustomers] = useState(0);
   const [orders, setOrders] = useState<Order[]>([]);
 
