@@ -1,1 +1,1 @@
-export { validateCatalogItem, type ValidationResult } from "./index";
+export { validateCategoryInput, validatePromotionInput } from "./index";

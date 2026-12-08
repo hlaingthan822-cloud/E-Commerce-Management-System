@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import DeleteConfirmation from "@/components/dialogs/delete-confirmation";
+import { validateCustomerInput } from "@/schemas/customer.schema";
 
 import {
   Search,
@@ -66,9 +67,6 @@ export default function CustomersPage() {
       window.removeEventListener("customersUpdated", loadCustomers);
     };
   }, []);
-
-  // Normalize phone number for duplicate checking
-  const normalizePhone = (phone: string) => phone.replace(/[\s()+-]/g, "");
 
   // Search customers
   const filteredCustomers = customers.filter((customer) => {
@@ -139,78 +137,14 @@ export default function CustomersPage() {
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const name = form.name.trim();
-    const email = form.email.trim().toLowerCase();
-    const phone = form.phone.trim();
-    const address = form.address.trim();
+    const validation = validateCustomerInput(form, customers, editingId);
 
-    const digits = normalizePhone(phone);
-
-    // Name validation
-    if (!name) {
-      setFormError("Customer name is required.");
+    if (!validation.success) {
+      setFormError(validation.error);
       return;
     }
 
-    if (name.length < 2) {
-      setFormError("Customer name must be at least 2 characters.");
-      return;
-    }
-
-    // Email validation
-    if (!email) {
-      setFormError("Email address is required.");
-      return;
-    }
-
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailPattern.test(email)) {
-      setFormError("Please enter a valid email address.");
-      return;
-    }
-
-    // Phone validation
-    if (!phone) {
-      setFormError("Phone number is required.");
-      return;
-    }
-
-    if (!/^\d{7,15}$/.test(digits)) {
-      setFormError("Please enter a valid phone number (7–15 digits).");
-      return;
-    }
-
-    // Duplicate email validation
-    const duplicateEmail = customers.some(
-      (customer) =>
-        customer.id !== editingId &&
-        customer.email.trim().toLowerCase() === email,
-    );
-
-    if (duplicateEmail) {
-      setFormError("This email address is already registered.");
-      return;
-    }
-
-    // Duplicate phone validation
-    const duplicatePhone = customers.some(
-      (customer) =>
-        customer.id !== editingId && normalizePhone(customer.phone) === digits,
-    );
-
-    if (duplicatePhone) {
-      setFormError("This phone number is already registered.");
-      return;
-    }
-
-    const cleanForm: CustomerInput = {
-      name,
-      email,
-      phone,
-      address,
-      status: form.status,
-    };
+    const cleanForm: CustomerInput = validation.data;
 
     if (editingId) {
       const updatedCustomers = updateCustomer(editingId, cleanForm);

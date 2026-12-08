@@ -31,7 +31,11 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<DashboardFilter>("All");
 
+<<<<<<< Updated upstream
   // Load all dashboard data
+=======
+  // Load Customers
+>>>>>>> Stashed changes
   useEffect(() => {
     let active = true;
 
@@ -62,6 +66,7 @@ export default function Dashboard() {
       } catch (error) {
         console.error("Dashboard loading error:", error);
       }
+<<<<<<< Updated upstream
     };
 
     Promise.resolve().then(loadDashboard);
@@ -80,6 +85,69 @@ export default function Dashboard() {
       window.removeEventListener("storage", loadDashboard);
     };
   }, []);
+=======
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load Products
+  useEffect(() => {
+    const syncProductCount = () => {
+      setTotalProducts(getProducts().length);
+    };
+
+    syncProductCount();
+
+    window.addEventListener("productsUpdated", syncProductCount);
+    window.addEventListener("storage", syncProductCount);
+
+    return () => {
+      window.removeEventListener("productsUpdated", syncProductCount);
+      window.removeEventListener("storage", syncProductCount);
+    };
+  }, []);
+  const stats = [
+    {
+      title: "Total Products",
+      value: totalProducts,
+      note:
+        totalProducts > 0
+          ? `${totalProducts} products in store`
+          : "No products available yet",
+      icon: ShoppingBag,
+      color: "bg-[#eee9f8]",
+      action: () => setNotice("Product Management has not been developed yet."),
+    },
+    {
+      title: "Active Categories",
+      value: 0,
+      note: "No categories available",
+      icon: Folder,
+      color: "bg-[#fce7e7]",
+      action: () =>
+        setNotice("Category Management has not been developed yet."),
+    },
+    {
+      title: "Total Orders",
+      value: orders.length,
+      note: `${orders.length} orders available`,
+      icon: ShoppingCart,
+      color: "bg-white",
+      action: () => setNotice(`Your store has ${orders.length} orders.`),
+    },
+    {
+      title: "Total Customers",
+      value: totalCustomers,
+      note: `${totalCustomers} customers available`,
+      icon: Users,
+      color: "bg-white",
+      action: () => router.push("/customers"),
+    },
+  ];
+>>>>>>> Stashed changes
 
   // Active Categories
   const activeCategories = items.filter(

@@ -31,6 +31,7 @@ import {
 } from "@/services/products/product.service";
 
 import { getItems } from "@/services/categories/category.service";
+import { validateProductInput } from "@/schemas/product.schema";
 
 const DEFAULT_CATEGORIES = ["Laptop", "Accessories", "Monitor", "Phone"];
 
@@ -252,66 +253,15 @@ export default function ProductsPage() {
 
     if (saving) return;
 
-    const productName = form.name.trim();
-    const categoryName = form.category.trim();
-    const priceText = form.price.trim();
-    const stockText = form.stock.trim();
+    const validation = validateProductInput(form, products, editId);
 
-    // Name validation
-    if (!productName) {
-      setFormError("Product name is required.");
-      return;
-    }
-
-    // Category validation
-    if (!categoryName) {
-      setFormError("Please select a category.");
-      return;
-    }
-
-    // Price validation
-    if (!priceText) {
-      setFormError("Product price is required.");
-      return;
-    }
-
-    const price = Number(priceText);
-
-    if (!Number.isFinite(price) || price <= 0) {
-      setFormError("Price must be greater than 0.");
-      return;
-    }
-
-    // Stock validation
-    if (!stockText) {
-      setFormError("Product stock is required.");
-      return;
-    }
-
-    const stock = Number(stockText);
-
-    if (!Number.isInteger(stock) || stock < 0) {
-      setFormError("Stock must be a whole number and cannot be negative.");
-      return;
-    }
-
-    // Duplicate validation
-    const duplicate = products.some(
-      (product) =>
-        product.id !== editId &&
-        product.name.trim().toLowerCase() === productName.toLowerCase(),
-    );
-
-    if (duplicate) {
-      setFormError("This product name already exists.");
+    if (!validation.success) {
+      setFormError(validation.error);
       return;
     }
 
     const productData = {
-      name: productName,
-      category: categoryName,
-      price,
-      stock,
+      ...validation.data,
       description: form.description.trim(),
       image: form.image || FALLBACK_IMAGE,
     };
@@ -439,7 +389,7 @@ export default function ProductsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+        {/* <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-500">Low Stock Items</p>
@@ -453,7 +403,7 @@ export default function ProductsPage() {
               <Package size={24} />
             </div>
           </div>
-        </div>
+        </div> */} 
       </div>
 
       {/* Search and Categories */}

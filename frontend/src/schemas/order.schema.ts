@@ -1,1 +1,1 @@
-export { validateOrder, type ValidationResult } from "./index";
+export { validateOrderInput } from "./index";

@@ -11,6 +11,7 @@ import {
 } from "../../services/orders/order.service";
 
 import type { Order } from "../../services/orders/order.types";
+import { validateOrderInput } from "@/schemas/order.schema";
 
 // Today's date
 function getTodayDate(): string {
@@ -135,51 +136,22 @@ export default function OrdersPage() {
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    const customerName = formData.customerName.trim();
-    const productName = formData.productName.trim();
+    const validation = validateOrderInput(formData, !editingId);
 
-    const quantityValue = Number(formData.quantity);
-    const unitPriceValue = Number(formData.unitPrice);
-
-    const today = getTodayDate();
-
-    // Customer validation
-    if (!customerName) {
-      setFormError("Please enter customer name.");
+    if (!validation.success) {
+      setFormError(validation.error);
       return;
     }
 
-    // Product validation
-    if (!productName) {
-      setFormError("Please enter product name.");
-      return;
-    }
-
-    // Quantity validation
-    if (
-      !formData.quantity.trim() ||
-      !Number.isInteger(quantityValue) ||
-      quantityValue < 1
-    ) {
-      setFormError("Quantity must be a whole number greater than 0.");
-      return;
-    }
-
-    // Price validation
-    if (
-      !formData.unitPrice.trim() ||
-      !Number.isFinite(unitPriceValue) ||
-      unitPriceValue <= 0
-    ) {
-      setFormError("Please enter a valid price greater than 0.");
-      return;
-    }
-
-    // Date validation only for new orders
-    if (!editingId && formData.orderDate < today) {
-      setFormError("New order date cannot be earlier than today.");
-      return;
-    }
+    const {
+      customerName,
+      productName,
+      quantity: quantityValue,
+      unitPrice: unitPriceValue,
+      orderDate,
+      paymentMethod,
+      status,
+    } = validation.data;
 
     const calculatedTotal = quantityValue * unitPriceValue;
 
@@ -189,9 +161,9 @@ export default function OrdersPage() {
       quantity: quantityValue,
       unitPrice: unitPriceValue,
       totalPrice: calculatedTotal,
-      orderDate: formData.orderDate,
-      paymentMethod: formData.paymentMethod,
-      status: formData.status,
+      orderDate,
+      paymentMethod,
+      status,
     };
 
     if (editingId) {

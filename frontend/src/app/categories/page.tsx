@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import DeleteConfirmation from "@/components/dialogs/delete-confirmation";
+import { validateCategoryInput, validatePromotionInput } from "@/schemas/category.schema";
 
 import {
   Plus,
@@ -116,107 +117,60 @@ export default function CategoriesPage() {
 
     try {
       if (activeTab === "categories") {
-        const categoryName = name.trim();
-
-        // Required validation
-        if (!categoryName) {
-          setFormError("Please enter category name.");
-          return;
-        }
-
-        // Duplicate category validation
-        const duplicateName = items.some(
-          (item) =>
-            item.type === "category" &&
-            item.id !== editingId &&
-            item.name.trim().toLowerCase() === categoryName.toLowerCase(),
+        const validation = validateCategoryInput(
+          { name, emoji: emoji.trim() || "📦", status },
+          items,
+          editingId,
         );
 
-        if (duplicateName) {
-          setFormError("This category name already exists.");
+        if (!validation.success) {
+          setFormError(validation.error);
           return;
         }
 
         const category: Category = {
           id: editingId ?? "",
           type: "category",
-          name: categoryName,
-          emoji: emoji.trim() || "📦",
-          status,
+          ...validation.data,
         };
 
         if (editingId) {
-          const updatedItems = updateItem(category);
-          setItems(updatedItems);
+          setItems(updateItem(category));
         } else {
-          const updatedItems = addItem({
+          setItems(addItem({
             type: "category",
             name: category.name,
             emoji: category.emoji,
             status: category.status,
-          });
-
-          setItems(updatedItems);
+          }));
         }
       } else {
-        const normalizedCode = code.trim().toUpperCase();
-
-        // Required validation
-        if (!normalizedCode) {
-          setFormError("Please enter promotion code.");
-          return;
-        }
-
-        // Duplicate promotion validation
-        const duplicateCode = items.some(
-          (item) =>
-            item.type === "promo" &&
-            item.id !== editingId &&
-            item.code.trim().toUpperCase() === normalizedCode,
+        const validation = validatePromotionInput(
+          { code, discount, status },
+          items,
+          editingId,
         );
 
-        if (duplicateCode) {
-          setFormError("This promotion code already exists.");
-          return;
-        }
-
-        // Discount validation
-        if (!discount.trim()) {
-          setFormError("Please enter discount percentage.");
-          return;
-        }
-
-        const discountValue = Number(discount);
-
-        if (
-          !Number.isFinite(discountValue) ||
-          discountValue < 1 ||
-          discountValue > 100
-        ) {
-          setFormError("Discount must be between 1 and 100.");
+        if (!validation.success) {
+          setFormError(validation.error);
           return;
         }
 
         const promotion: Promotion = {
           id: editingId ?? "",
           type: "promo",
-          code: normalizedCode,
-          discount: discountValue,
-          status,
+          ...validation.data,
         };
 
         if (editingId) {
-          const updatedItems = updateItem(promotion);
-          setItems(updatedItems);
+          setItems(updateItem(promotion));
         } else {
-          const updatedItems = addItem({
+          setItems(addItem({
             type: "promo",
             code: promotion.code,
             discount: promotion.discount,
             status: promotion.status,
-          });
-
-          setItems(updatedItems);
+          }));
         }
       }
 
